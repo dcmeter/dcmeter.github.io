@@ -188,6 +188,7 @@
   #downloadBtn:hover{filter:brightness(1.08);}
   #downloadBtn:disabled{opacity:.6;cursor:not-allowed;}
   #saveStatus{font-size:12.5px;color:var(--muted);text-align:center;margin-top:8px;min-height:16px;}
+  #itemNameField{display:none;margin-top:14px;}
 </style>
 </head>
 <body>
@@ -201,6 +202,11 @@
       <div class="toggle-btn active" id="btnEl" tabindex="0" role="button" onclick="setMeterType('el')">⚡ El-måler</div>
       <div class="toggle-btn" id="btnVand" tabindex="0" role="button" onclick="setMeterType('vand')">💧 Vandmåler</div>
       <div class="toggle-btn" id="btnVarme" tabindex="0" role="button" onclick="setMeterType('varme')">🔥 Varmemåler</div>
+      <div class="toggle-btn" id="btnAndet" tabindex="0" role="button" onclick="setMeterType('andet')">🔧 Andet</div>
+    </div>
+    <div class="field" id="itemNameField">
+      <label for="itemName">Navn på emne</label>
+      <input type="text" id="itemName" placeholder="F.eks. Terrassedør, Pejs, Nøgleboks">
     </div>
   </div>
 
@@ -234,7 +240,7 @@
       <label for="instructions">Tekst der vises øverst på billedet (redigerbar)</label>
       <textarea id="instructions" rows="2"></textarea>
     </div>
-    <div class="field">
+    <div class="field" id="readingField">
       <label for="reading">Aflæsning / tal (valgfrit — vises som banner nederst)</label>
       <input type="text" id="reading" placeholder="F.eks. 566,62 eller 1234567">
     </div>
@@ -254,8 +260,9 @@
 <script>
 const DEFAULT_TEXT = {
   el: "El-måler: Aflæses ved ankomst og afrejse, og tastes i lejebeviset.",
-  vand: "Vandmåler: Aflæses ved ankomst og afrejse. Tallet aflæses med komma foran de sidste 2 cifre. Eksempel: 56,662",
-  varme: "Varmemåler: Aflæses ved ankomst og afrejse, og tastes i lejebeviset. Tallet aflæses med komma foran de sidste cifre."
+  vand: "Vandmåler: Aflæses ved ankomst og afrejse. Tallet aflæses med komma foran de sidste 2 cifre. Eksempel: 566,62",
+  varme: "Varmemåler: Aflæses ved ankomst og afrejse, og tastes i lejebeviset. Tallet aflæses med komma foran de sidste cifre.",
+  andet: "Beskriv hvad der skal vises på billedet, og hvad der skal tjekkes."
 };
 
 const state = {
@@ -273,14 +280,21 @@ function setMeterType(type){
   document.getElementById('btnEl').classList.toggle('active', type==='el');
   document.getElementById('btnVand').classList.toggle('active', type==='vand');
   document.getElementById('btnVarme').classList.toggle('active', type==='varme');
+  document.getElementById('btnAndet').classList.toggle('active', type==='andet');
   const ta = document.getElementById('instructions');
   // only overwrite if it still matches one of the defaults (avoid clobbering edits)
   const isDefault = Object.values(DEFAULT_TEXT).includes(ta.value) || ta.value.trim()==='';
   if(isDefault){
     ta.value = DEFAULT_TEXT[type];
   }
+  const isAndet = type === 'andet';
+  document.getElementById('itemNameField').style.display = isAndet ? 'block' : 'none';
+  document.getElementById('readingField').style.display = isAndet ? 'none' : 'block';
+  if(isAndet){
+    document.getElementById('reading').value = '';
+  }
 }
-['btnEl','btnVand','btnVarme'].forEach(id=>{
+['btnEl','btnVand','btnVarme','btnAndet'].forEach(id=>{
   document.getElementById(id).addEventListener('keydown', e=>{
     if(e.key==='Enter' || e.key===' '){ e.preventDefault(); document.getElementById(id).click(); }
   });
@@ -320,13 +334,13 @@ function drawCircleMark(ctx, x, y, r){
 function drawArrow(ctx, x1,y1,x2,y2){
   ctx.strokeStyle = '#dc2626';
   ctx.fillStyle = '#dc2626';
-  ctx.lineWidth = Math.max(6, (x2-x1)*0.012);
+  ctx.lineWidth = Math.max(4, (x2-x1)*0.01);
   ctx.beginPath();
   ctx.moveTo(x1,y1);
   ctx.lineTo(x2,y2);
   ctx.stroke();
   const angle = Math.atan2(y2-y1, x2-x1);
-  const headLen = Math.max(24, ctx.lineWidth*3.5);
+  const headLen = Math.max(16, ctx.lineWidth*3);
   ctx.beginPath();
   ctx.moveTo(x2,y2);
   ctx.lineTo(x2 - headLen*Math.cos(angle-Math.PI/6), y2 - headLen*Math.sin(angle-Math.PI/6));
@@ -465,11 +479,12 @@ function generateComposite(){
     alert('Upload venligst begge billeder (oversigt og nærbillede) først.');
     return;
   }
-  const reading = document.getElementById('reading').value.trim();
-  // Fixed output size: 1400 x 900 px
-  const W = 1400, H = 900, titleH = 90, bannerH = reading ? 110 : 0;
-  const gap = 12;
-  const panelH = H - titleH - bannerH;
+  const isAndet = state.meterType === 'andet';
+  const reading = isAndet ? '' : document.getElementById('reading').value.trim();
+  const W = 2000, titleH = 110, bannerH = reading ? 160 : 0;
+  const gap = 16;
+  const panelH = 900;
+  const H = titleH + panelH + bannerH;
   const panelW = (W - gap) / 2;
 
   const canvas = document.createElement('canvas');
@@ -486,14 +501,15 @@ function generateComposite(){
   ctx.fillStyle = '#1e3a5f';
   ctx.fillRect(0,0,W,titleH);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 28px Arial';
+  ctx.font = 'bold 36px Arial';
   ctx.textBaseline = 'alphabetic';
-  const titles = { el: '⚡ El-måler', vand: '💧 Vandmåler', varme: '🔥 Varmemåler' };
+  const itemName = document.getElementById('itemName').value.trim();
+  const titles = { el: '⚡ El-måler', vand: '💧 Vandmåler', varme: '🔥 Varmemåler', andet: '🔧 ' + (itemName || 'Andet') };
   const title = titles[state.meterType] || titles.el;
-  ctx.fillText(title, 24, 36);
-  ctx.font = '15px Arial';
+  ctx.fillText(title, 28, 46);
+  ctx.font = '19px Arial';
   ctx.fillStyle = '#cbd5e1';
-  wrapText(ctx, document.getElementById('instructions').value, 24, 62, W-48, 19);
+  wrapText(ctx, document.getElementById('instructions').value, 28, 78, W-56, 24);
 
   // panels
   const fit1 = drawPanelImage(ctx, state.img1, 0, titleH, panelW, panelH);
@@ -525,9 +541,9 @@ function generateComposite(){
 
     // auto-fit: shrink font until the combined text fits comfortably in the banner
     const availableW = panelW - 60;
-    let fontSize = 62;
+    let fontSize = 84;
     ctx.textBaseline = 'middle';
-    while(fontSize > 22){
+    while(fontSize > 28){
       ctx.font = 'bold ' + fontSize + 'px Arial';
       const totalW = ctx.measureText(mainText).width + ctx.measureText(redText).width;
       if(totalW <= availableW) break;
@@ -548,7 +564,12 @@ function generateComposite(){
     }
   }
 
-  const fileNames = { el: 'elmaaler', vand: 'vandmaaler', varme: 'varmemaaler' };
+  function slugify(s){
+    return s.toLowerCase()
+      .replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa')
+      .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'andet';
+  }
+  const fileNames = { el: 'elmaaler', vand: 'vandmaaler', varme: 'varmemaaler', andet: slugify(itemName) };
   const filename = (fileNames[state.meterType] || 'maaler') + '_' + Date.now() + '.jpg';
 
   canvas.toBlob(blob => {
